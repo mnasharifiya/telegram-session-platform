@@ -732,3 +732,30 @@ footer {
   background: #cf4c4c;
   color: white;
 }
+
+.continue-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+  transform: none;
+}
+
+.session-creation-error {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 14px 0;
+  padding: 13px 14px;
+  border: 1px solid #efc4c4;
+  border-radius: 14px;
+  background: #fff2f2;
+  color: #8c3030;
+}
+
+.session-creation-error strong {
+  font-size: 12px;
+}
+
+.session-creation-error span {
+  font-size: 11px;
+  line-height: 1.45;
+}

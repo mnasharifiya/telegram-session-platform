@@ -6,6 +6,12 @@ import {
   type VerifiedTelegramUser,
 } from "./lib/telegramAuth";
 
+import {
+  createIdempotencyKey,
+  createSessionDraft,
+  type CreatedSession,
+} from "./lib/sessionApi";
+
 type SessionType = "professional" | "casual" | null;
 
 type AppStep =
@@ -50,9 +56,23 @@ function App() {
   const [authenticationError, setAuthenticationError] =
     useState("");
 
-  const [draftReference] = useState(
-    () => `PS-${Date.now().toString().slice(-7)}`,
-  );
+  const [createdSession, setCreatedSession] =
+    useState<CreatedSession | null>(null);
+
+  const [isCreatingSession, setIsCreatingSession] =
+    useState(false);
+
+  const [sessionCreationError, setSessionCreationError] =
+    useState("");
+
+  /*
+   * This UUID remains unchanged when the same request
+   * is retried, preventing duplicate session records.
+   */
+  const [
+    sessionCreationRequestId,
+    setSessionCreationRequestId,
+  ] = useState(() => createIdempotencyKey());
 
   useEffect(() => {
     const telegramApp = window.Telegram?.WebApp;
@@ -162,6 +182,110 @@ function App() {
     }
   };
 
+  const handleCreateSession = async () => {
+    if (isCreatingSession) {
+      return;
+    }
+
+    if (
+      authenticationStatus !== "verified" ||
+      !verifiedUser
+    ) {
+      setSessionCreationError(
+        "Your Telegram identity is not verified. Reopen the Mini App through the bot.",
+      );
+      return;
+    }
+
+    if (!selectedType) {
+      setSessionCreationError(
+        "Select a session type before continuing.",
+      );
+      return;
+    }
+
+    const telegramApp = window.Telegram?.WebApp;
+    const initData = telegramApp?.initData ?? "";
+
+    if (!initData) {
+      setSessionCreationError(
+        "Telegram authentication data is unavailable. Close and reopen the Mini App through the bot.",
+      );
+      return;
+    }
+
+    let scheduledAt: string | null = null;
+
+    if (selectedType === "professional") {
+      const localDateTime = new Date(
+        `${meetingDate}T${meetingTime}:00`,
+      );
+
+      if (Number.isNaN(localDateTime.getTime())) {
+        setSessionCreationError(
+          "The selected meeting date or time is invalid.",
+        );
+        return;
+      }
+
+      /*
+       * The date/time input represents the user's local
+       * time. Convert it to UTC before sending it.
+       */
+      scheduledAt = localDateTime.toISOString();
+    }
+
+    setIsCreatingSession(true);
+    setSessionCreationError("");
+
+    try {
+      const session = await createSessionDraft(
+        {
+          initData,
+          sessionType: selectedType,
+          title: sessionTitle,
+          contextCapsule: context,
+          organization:
+            selectedType === "professional"
+              ? organization
+              : null,
+          agenda:
+            selectedType === "professional"
+              ? agenda
+              : null,
+          scheduledAt,
+          durationMinutes:
+            selectedType === "professional"
+              ? Number(duration)
+              : null,
+          expiresAfterHours:
+            selectedType === "casual"
+              ? Number(expiryHours)
+              : null,
+          retentionPolicy,
+        },
+        sessionCreationRequestId,
+      );
+
+      setCreatedSession(session);
+      setStep("complete");
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "The session draft could not be created.";
+
+      /*
+       * Keep the same idempotency key. A retry of this
+       * operation will return the existing session if
+       * the original request succeeded remotely.
+       */
+      setSessionCreationError(message);
+    } finally {
+      setIsCreatingSession(false);
+    }
+  };
+
   const restartPrototype = () => {
     setStep("purpose");
     setSelectedType(null);
@@ -174,6 +298,12 @@ function App() {
     setDuration("45");
     setExpiryHours("24");
     setRetentionPolicy("expire");
+    setCreatedSession(null);
+    setSessionCreationError("");
+    setIsCreatingSession(false);
+    setSessionCreationRequestId(
+      createIdempotencyKey(),
+    );
   };
 
   return (
@@ -761,17 +891,37 @@ function App() {
             </div>
           </div>
 
+          {sessionCreationError && (
+            <div
+              className="session-creation-error"
+              role="alert"
+              aria-live="assertive"
+            >
+              <strong>Session not created</strong>
+              <span>{sessionCreationError}</span>
+            </div>
+          )}
+
           <button
             type="button"
             className="continue-button"
-            onClick={() => setStep("complete")}
+            onClick={() => {
+              void handleCreateSession();
+            }}
+            disabled={
+              isCreatingSession ||
+              authenticationStatus !== "verified"
+            }
+            aria-busy={isCreatingSession}
           >
-            Create Session Draft
+            {isCreatingSession
+              ? "Creating Secure Draft?"
+              : "Create Session Draft"}
           </button>
         </section>
       )}
 
-      {step === "complete" && (
+      {step === "complete" && createdSession && (
         <section className="session-panel complete-panel">
           <div className="success-mark">✓</div>
 
@@ -788,13 +938,15 @@ function App() {
 
           <div className="reference-card">
             <small>Draft reference</small>
-            <strong>{draftReference}</strong>
+            <strong>
+              {createdSession.referenceCode}
+            </strong>
           </div>
 
           <div className="prototype-warning">
-            This is currently stored only in the local
-            prototype. Supabase persistence and Telegram
-            invitations will be added next.
+            This draft is stored in Supabase and linked to
+            your verified Telegram identity. It can now be
+            used for the invitation and participant flow.
           </div>
 
           <button
