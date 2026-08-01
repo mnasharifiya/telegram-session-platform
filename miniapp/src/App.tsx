@@ -1,0 +1,710 @@
+﻿import { useEffect, useMemo, useState } from "react";
+import "./App.css";
+
+type SessionType = "professional" | "casual" | null;
+
+type AppStep =
+  | "purpose"
+  | "context"
+  | "setup"
+  | "review"
+  | "complete";
+
+type RetentionPolicy = "expire" | "closed-record";
+
+function App() {
+  const [step, setStep] = useState<AppStep>("purpose");
+  const [selectedType, setSelectedType] =
+    useState<SessionType>(null);
+
+  const [context, setContext] = useState("");
+  const [sessionTitle, setSessionTitle] = useState("");
+
+  const [organization, setOrganization] = useState("");
+  const [agenda, setAgenda] = useState("");
+  const [meetingDate, setMeetingDate] = useState("");
+  const [meetingTime, setMeetingTime] = useState("");
+  const [duration, setDuration] = useState("45");
+
+  const [expiryHours, setExpiryHours] = useState("24");
+  const [retentionPolicy, setRetentionPolicy] =
+    useState<RetentionPolicy>("expire");
+
+  const [draftReference] = useState(
+    () => `PS-${Date.now().toString().slice(-7)}`,
+  );
+
+  useEffect(() => {
+    const telegramApp = window.Telegram?.WebApp;
+
+    if (telegramApp) {
+      telegramApp.ready();
+      telegramApp.expand();
+    }
+  }, []);
+
+  const telegramUser =
+    window.Telegram?.WebApp?.initDataUnsafe?.user;
+
+  const firstName =
+    telegramUser?.first_name ?? "Muhammad";
+
+  const selectedLabel = useMemo(() => {
+    if (selectedType === "professional") {
+      return "Professional Meeting";
+    }
+
+    if (selectedType === "casual") {
+      return "Casual Conversation";
+    }
+
+    return "";
+  }, [selectedType]);
+
+  const canContinueSetup = useMemo(() => {
+    if (selectedType === "professional") {
+      return (
+        sessionTitle.trim().length >= 3 &&
+        organization.trim().length >= 2 &&
+        agenda.trim().length >= 10 &&
+        meetingDate.length > 0 &&
+        meetingTime.length > 0
+      );
+    }
+
+    if (selectedType === "casual") {
+      return sessionTitle.trim().length >= 3;
+    }
+
+    return false;
+  }, [
+    selectedType,
+    sessionTitle,
+    organization,
+    agenda,
+    meetingDate,
+    meetingTime,
+  ]);
+
+  const chooseType = (type: SessionType) => {
+    setSelectedType(type);
+  };
+
+  const continueFromPurpose = () => {
+    if (selectedType) {
+      setStep("context");
+    }
+  };
+
+  const continueFromContext = () => {
+    if (context.trim().length >= 10) {
+      setStep("setup");
+    }
+  };
+
+  const continueToReview = () => {
+    if (canContinueSetup) {
+      setStep("review");
+    }
+  };
+
+  const restartPrototype = () => {
+    setStep("purpose");
+    setSelectedType(null);
+    setContext("");
+    setSessionTitle("");
+    setOrganization("");
+    setAgenda("");
+    setMeetingDate("");
+    setMeetingTime("");
+    setDuration("45");
+    setExpiryHours("24");
+    setRetentionPolicy("expire");
+  };
+
+  return (
+    <main className="app-shell">
+      <section className="hero">
+        <div className="brand-mark">S</div>
+
+        <p className="eyebrow">PROJECT SESSION</p>
+
+        <h1>
+          Turn any discussion into a focused session.
+        </h1>
+
+        <p className="intro">
+          Hello, {firstName}. Bring selected people
+          into a separate temporary conversation
+          without exposing your private chat history.
+        </p>
+      </section>
+
+      {step === "purpose" && (
+        <section className="session-panel">
+          <div className="section-heading">
+            <span>Step 1 of 4</span>
+            <h2>What do you want to start?</h2>
+          </div>
+
+          <button
+            type="button"
+            className={`session-card ${
+              selectedType === "professional"
+                ? "selected"
+                : ""
+            }`}
+            onClick={() => chooseType("professional")}
+          >
+            <span className="card-icon professional">
+              💼
+            </span>
+
+            <span className="card-copy">
+              <strong>Professional Meeting</strong>
+              <small>
+                Agenda, scheduling, decisions,
+                assigned tasks and professional reports.
+              </small>
+            </span>
+
+            <span className="selection-indicator">
+              {selectedType === "professional"
+                ? "✓"
+                : "›"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`session-card ${
+              selectedType === "casual"
+                ? "selected"
+                : ""
+            }`}
+            onClick={() => chooseType("casual")}
+          >
+            <span className="card-icon casual">
+              💬
+            </span>
+
+            <span className="card-copy">
+              <strong>Casual Conversation</strong>
+              <small>
+                A temporary space for friends,
+                brainstorming and quick discussions.
+              </small>
+            </span>
+
+            <span className="selection-indicator">
+              {selectedType === "casual"
+                ? "✓"
+                : "›"}
+            </span>
+          </button>
+
+          <div className="privacy-note">
+            <span>🔒</span>
+
+            <p>
+              <strong>
+                Your private history stays private.
+              </strong>
+              Only context that you deliberately choose
+              will be shared with invitees.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="continue-button"
+            disabled={!selectedType}
+            onClick={continueFromPurpose}
+          >
+            Continue
+          </button>
+        </section>
+      )}
+
+      {step === "context" && (
+        <section className="session-panel">
+          <button
+            type="button"
+            className="back-button"
+            onClick={() => setStep("purpose")}
+          >
+            ← Back
+          </button>
+
+          <div className="section-heading context-heading">
+            <span>Step 2 of 4</span>
+            <h2>Context Capsule</h2>
+
+            <p>
+              Give invitees enough information to
+              understand the session without sharing
+              your private conversation.
+            </p>
+          </div>
+
+          <div className="selected-mode">
+            <span>
+              {selectedType === "professional"
+                ? "💼"
+                : "💬"}
+            </span>
+
+            <div>
+              <small>Selected session</small>
+              <strong>{selectedLabel}</strong>
+            </div>
+          </div>
+
+          <label
+            className="context-label"
+            htmlFor="session-context"
+          >
+            What should invitees know?
+          </label>
+
+          <textarea
+            id="session-context"
+            className="context-input"
+            value={context}
+            maxLength={500}
+            placeholder={
+              selectedType === "professional"
+                ? "Example: We need to review the project results, agree on the next steps and assign responsibilities."
+                : "Example: We are planning where to meet this weekend and want everyone’s opinion."
+            }
+            onChange={(event) =>
+              setContext(event.target.value)
+            }
+          />
+
+          <div className="character-count">
+            <span>Minimum 10 characters</span>
+            <span>{context.length}/500</span>
+          </div>
+
+          <div className="history-boundary">
+            <span className="boundary-icon">🔐</span>
+
+            <div>
+              <strong>
+                Original conversation not shared
+              </strong>
+
+              <p>
+                Invitees will see only this Context
+                Capsule and messages created inside
+                the new temporary session.
+              </p>
+            </div>
+          </div>
+
+          <div className="invite-preview">
+            <small>Invitation preview</small>
+            <strong>{selectedLabel}</strong>
+
+            <p>
+              {context.trim() ||
+                "Your approved context will appear here."}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="continue-button"
+            disabled={context.trim().length < 10}
+            onClick={continueFromContext}
+          >
+            Continue to Setup
+          </button>
+        </section>
+      )}
+
+      {step === "setup" && (
+        <section className="session-panel">
+          <button
+            type="button"
+            className="back-button"
+            onClick={() => setStep("context")}
+          >
+            ← Back
+          </button>
+
+          <div className="section-heading context-heading">
+            <span>Step 3 of 4</span>
+            <h2>
+              {selectedType === "professional"
+                ? "Meeting Setup"
+                : "Conversation Setup"}
+            </h2>
+
+            <p>
+              Configure the temporary session before
+              inviting participants.
+            </p>
+          </div>
+
+          <label className="form-label">
+            Session title
+          </label>
+
+          <input
+            className="form-input"
+            type="text"
+            maxLength={100}
+            value={sessionTitle}
+            placeholder={
+              selectedType === "professional"
+                ? "External Validity Review"
+                : "Weekend Planning"
+            }
+            onChange={(event) =>
+              setSessionTitle(event.target.value)
+            }
+          />
+
+          {selectedType === "professional" && (
+            <>
+              <label className="form-label">
+                Organization or team
+              </label>
+
+              <input
+                className="form-input"
+                type="text"
+                maxLength={100}
+                value={organization}
+                placeholder="AISec Research Team"
+                onChange={(event) =>
+                  setOrganization(event.target.value)
+                }
+              />
+
+              <label className="form-label">
+                Agenda
+              </label>
+
+              <textarea
+                className="form-textarea"
+                value={agenda}
+                maxLength={1000}
+                placeholder={
+                  "1. Review evaluation results\n" +
+                  "2. Select additional models\n" +
+                  "3. Assign responsibilities"
+                }
+                onChange={(event) =>
+                  setAgenda(event.target.value)
+                }
+              />
+
+              <div className="two-column-fields">
+                <div>
+                  <label className="form-label">
+                    Date
+                  </label>
+
+                  <input
+                    className="form-input"
+                    type="date"
+                    value={meetingDate}
+                    onChange={(event) =>
+                      setMeetingDate(event.target.value)
+                    }
+                  />
+                </div>
+
+                <div>
+                  <label className="form-label">
+                    Time
+                  </label>
+
+                  <input
+                    className="form-input"
+                    type="time"
+                    value={meetingTime}
+                    onChange={(event) =>
+                      setMeetingTime(event.target.value)
+                    }
+                  />
+                </div>
+              </div>
+
+              <label className="form-label">
+                Expected duration
+              </label>
+
+              <select
+                className="form-input"
+                value={duration}
+                onChange={(event) =>
+                  setDuration(event.target.value)
+                }
+              >
+                <option value="15">15 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="45">45 minutes</option>
+                <option value="60">1 hour</option>
+                <option value="90">1 hour 30 minutes</option>
+                <option value="120">2 hours</option>
+              </select>
+            </>
+          )}
+
+          {selectedType === "casual" && (
+            <>
+              <label className="form-label">
+                Session expires after
+              </label>
+
+              <select
+                className="form-input"
+                value={expiryHours}
+                onChange={(event) =>
+                  setExpiryHours(event.target.value)
+                }
+              >
+                <option value="6">
+                  6 hours of inactivity
+                </option>
+
+                <option value="12">
+                  12 hours of inactivity
+                </option>
+
+                <option value="24">
+                  24 hours of inactivity
+                </option>
+
+                <option value="48">
+                  48 hours of inactivity
+                </option>
+
+                <option value="168">
+                  7 days of inactivity
+                </option>
+              </select>
+
+              <label className="form-label">
+                After the conversation ends
+              </label>
+
+              <div className="retention-options">
+                <button
+                  type="button"
+                  className={`retention-card ${
+                    retentionPolicy === "expire"
+                      ? "active"
+                      : ""
+                  }`}
+                  onClick={() =>
+                    setRetentionPolicy("expire")
+                  }
+                >
+                  <strong>Disappear</strong>
+                  <small>
+                    The session will expire and leave
+                    no active group behind.
+                  </small>
+                </button>
+
+                <button
+                  type="button"
+                  className={`retention-card ${
+                    retentionPolicy === "closed-record"
+                      ? "active"
+                      : ""
+                  }`}
+                  onClick={() =>
+                    setRetentionPolicy(
+                      "closed-record",
+                    )
+                  }
+                >
+                  <strong>Closed record</strong>
+                  <small>
+                    Preserve a read-only copy after
+                    the conversation ends.
+                  </small>
+                </button>
+              </div>
+            </>
+          )}
+
+          <button
+            type="button"
+            className="continue-button"
+            disabled={!canContinueSetup}
+            onClick={continueToReview}
+          >
+            Review Session
+          </button>
+        </section>
+      )}
+
+      {step === "review" && (
+        <section className="session-panel">
+          <button
+            type="button"
+            className="back-button"
+            onClick={() => setStep("setup")}
+          >
+            ← Back
+          </button>
+
+          <div className="section-heading context-heading">
+            <span>Step 4 of 4</span>
+            <h2>Review Session</h2>
+
+            <p>
+              Check exactly what participants will
+              receive before creating the session.
+            </p>
+          </div>
+
+          <div className="review-card">
+            <div className="review-type">
+              <span>
+                {selectedType === "professional"
+                  ? "💼"
+                  : "💬"}
+              </span>
+
+              <div>
+                <small>{selectedLabel}</small>
+                <strong>{sessionTitle}</strong>
+              </div>
+            </div>
+
+            {selectedType === "professional" && (
+              <div className="review-details">
+                <p>
+                  <span>Organization</span>
+                  <strong>{organization}</strong>
+                </p>
+
+                <p>
+                  <span>Date</span>
+                  <strong>{meetingDate}</strong>
+                </p>
+
+                <p>
+                  <span>Time</span>
+                  <strong>{meetingTime}</strong>
+                </p>
+
+                <p>
+                  <span>Duration</span>
+                  <strong>{duration} minutes</strong>
+                </p>
+              </div>
+            )}
+
+            {selectedType === "casual" && (
+              <div className="review-details">
+                <p>
+                  <span>Expires after</span>
+                  <strong>
+                    {expiryHours} hours of inactivity
+                  </strong>
+                </p>
+
+                <p>
+                  <span>Retention</span>
+                  <strong>
+                    {retentionPolicy === "expire"
+                      ? "Disappear"
+                      : "Closed read-only record"}
+                  </strong>
+                </p>
+              </div>
+            )}
+
+            <div className="review-section">
+              <small>Shared context</small>
+              <p>{context}</p>
+            </div>
+
+            {selectedType === "professional" && (
+              <div className="review-section">
+                <small>Agenda</small>
+                <p className="preserve-lines">
+                  {agenda}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="history-boundary">
+            <span className="boundary-icon">🔐</span>
+
+            <div>
+              <strong>
+                Private conversation remains sealed
+              </strong>
+
+              <p>
+                Participants will receive this approved
+                information only.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="continue-button"
+            onClick={() => setStep("complete")}
+          >
+            Create Session Draft
+          </button>
+        </section>
+      )}
+
+      {step === "complete" && (
+        <section className="session-panel complete-panel">
+          <div className="success-mark">✓</div>
+
+          <p className="eyebrow">
+            SESSION DRAFT CREATED
+          </p>
+
+          <h2>{sessionTitle}</h2>
+
+          <p className="complete-description">
+            Your {selectedLabel.toLowerCase()} draft
+            has been prepared successfully.
+          </p>
+
+          <div className="reference-card">
+            <small>Draft reference</small>
+            <strong>{draftReference}</strong>
+          </div>
+
+          <div className="prototype-warning">
+            This is currently stored only in the local
+            prototype. Supabase persistence and Telegram
+            invitations will be added next.
+          </div>
+
+          <button
+            type="button"
+            className="continue-button"
+            onClick={restartPrototype}
+          >
+            Create Another Session
+          </button>
+        </section>
+      )}
+
+      <footer>
+        Temporary by design · Private by default
+      </footer>
+    </main>
+  );
+}
+
+export default App;

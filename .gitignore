@@ -1,0 +1,25 @@
+﻿# Secrets
+.env
+bot/.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node / Mini App
+node_modules/
+dist/
+miniapp/node_modules/
+miniapp/dist/
+
+# Editors and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Frontend environment files
+miniapp/.env
+miniapp/.env.local
+miniapp/.env.*.local
