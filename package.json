@@ -1,0 +1,27 @@
+{
+  "name": "telegram-session-platform",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mnasharifiya/telegram-session-platform.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/mnasharifiya/telegram-session-platform/issues"
+  },
+  "homepage": "https://github.com/mnasharifiya/telegram-session-platform#readme",
+  "devDependencies": {
+    "supabase": "^2.111.0"
+  }
+}

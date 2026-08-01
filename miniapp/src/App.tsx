@@ -1,6 +1,11 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 
+import {
+  authenticateTelegramUser,
+  type VerifiedTelegramUser,
+} from "./lib/telegramAuth";
+
 type SessionType = "professional" | "casual" | null;
 
 type AppStep =
@@ -11,6 +16,12 @@ type AppStep =
   | "complete";
 
 type RetentionPolicy = "expire" | "closed-record";
+
+type AuthenticationStatus =
+  | "checking"
+  | "verified"
+  | "preview"
+  | "error";
 
 function App() {
   const [step, setStep] = useState<AppStep>("purpose");
@@ -30,6 +41,15 @@ function App() {
   const [retentionPolicy, setRetentionPolicy] =
     useState<RetentionPolicy>("expire");
 
+  const [authenticationStatus, setAuthenticationStatus] =
+    useState<AuthenticationStatus>("checking");
+
+  const [verifiedUser, setVerifiedUser] =
+    useState<VerifiedTelegramUser | null>(null);
+
+  const [authenticationError, setAuthenticationError] =
+    useState("");
+
   const [draftReference] = useState(
     () => `PS-${Date.now().toString().slice(-7)}`,
   );
@@ -37,17 +57,51 @@ function App() {
   useEffect(() => {
     const telegramApp = window.Telegram?.WebApp;
 
-    if (telegramApp) {
-      telegramApp.ready();
-      telegramApp.expand();
+    telegramApp?.ready();
+    telegramApp?.expand();
+
+    const rawInitData = telegramApp?.initData ?? "";
+
+    if (!rawInitData) {
+      setAuthenticationStatus("preview");
+      return;
     }
+
+    let active = true;
+
+    void authenticateTelegramUser(rawInitData)
+      .then((user) => {
+        if (!active) {
+          return;
+        }
+
+        setVerifiedUser(user);
+        setAuthenticationStatus("verified");
+      })
+      .catch((error: unknown) => {
+        if (!active) {
+          return;
+        }
+
+        const message =
+          error instanceof Error
+            ? error.message
+            : "Telegram authentication failed.";
+
+        setAuthenticationError(message);
+        setAuthenticationStatus("error");
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const telegramUser =
-    window.Telegram?.WebApp?.initDataUnsafe?.user;
-
   const firstName =
-    telegramUser?.first_name ?? "Muhammad";
+    verifiedUser?.firstName ??
+    (authenticationStatus === "preview"
+      ? "Browser Preview"
+      : "Telegram User");
 
   const selectedLabel = useMemo(() => {
     if (selectedType === "professional") {
@@ -138,6 +192,59 @@ function App() {
           into a separate temporary conversation
           without exposing your private chat history.
         </p>
+      </section>
+
+      <section
+        className={`authentication-banner ${authenticationStatus}`}
+      >
+        {authenticationStatus === "checking" && (
+          <>
+            <span>?</span>
+            <div>
+              <strong>Verifying Telegram identity</strong>
+              <small>
+                Securely validating this Mini App session.
+              </small>
+            </div>
+          </>
+        )}
+
+        {authenticationStatus === "verified" && (
+          <>
+            <span>?</span>
+            <div>
+              <strong>
+                Verified as {verifiedUser?.firstName}
+              </strong>
+              <small>
+                Telegram identity confirmed securely.
+              </small>
+            </div>
+          </>
+        )}
+
+        {authenticationStatus === "preview" && (
+          <>
+            <span>?</span>
+            <div>
+              <strong>Browser preview mode</strong>
+              <small>
+                Open the Mini App through the Telegram bot
+                to verify your identity.
+              </small>
+            </div>
+          </>
+        )}
+
+        {authenticationStatus === "error" && (
+          <>
+            <span>!</span>
+            <div>
+              <strong>Identity verification failed</strong>
+              <small>{authenticationError}</small>
+            </div>
+          </>
+        )}
       </section>
 
       {step === "purpose" && (

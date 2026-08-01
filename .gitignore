@@ -23,3 +23,6 @@ Thumbs.db
 miniapp/.env
 miniapp/.env.local
 miniapp/.env.*.local
+
+# Supabase Edge Function secrets
+supabase/functions/.env

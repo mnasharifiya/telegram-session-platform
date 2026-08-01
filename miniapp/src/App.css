@@ -661,3 +661,74 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+.authentication-banner {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+}
+
+.authentication-banner > span {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  flex: 0 0 31px;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.authentication-banner div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.authentication-banner strong {
+  font-size: 12px;
+}
+
+.authentication-banner small {
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.authentication-banner.checking {
+  border-color: #ddd6f2;
+  background: #f7f4ff;
+  color: #5c45a5;
+}
+
+.authentication-banner.verified {
+  border-color: #cce9d8;
+  background: #effaf3;
+  color: #28643f;
+}
+
+.authentication-banner.verified > span {
+  background: #38ae6d;
+  color: white;
+}
+
+.authentication-banner.preview {
+  border-color: #e9dfbd;
+  background: #fff9e9;
+  color: #7b642e;
+}
+
+.authentication-banner.error {
+  border-color: #f0caca;
+  background: #fff1f1;
+  color: #8d3434;
+}
+
+.authentication-banner.error > span {
+  background: #cf4c4c;
+  color: white;
+}
