@@ -12,6 +12,12 @@ import {
   type CreatedSession,
 } from "./lib/sessionApi";
 
+import {
+  createInviteLink,
+  createInviteRequestId,
+  type CreatedInvite,
+} from "./lib/inviteApi";
+
 type SessionType = "professional" | "casual" | null;
 
 type AppStep =
@@ -73,6 +79,35 @@ function App() {
     sessionCreationRequestId,
     setSessionCreationRequestId,
   ] = useState(() => createIdempotencyKey());
+
+
+  const [inviteExpiryHours, setInviteExpiryHours] =
+    useState("168");
+
+  const [inviteMaxUses, setInviteMaxUses] =
+    useState("10");
+
+  const [createdInvite, setCreatedInvite] =
+    useState<CreatedInvite | null>(null);
+
+  const [isCreatingInvite, setIsCreatingInvite] =
+    useState(false);
+
+  const [inviteCreationError, setInviteCreationError] =
+    useState("");
+
+  const [inviteCopyStatus, setInviteCopyStatus] =
+    useState<"idle" | "copied" | "error">("idle");
+
+  /*
+   * Reused for retries of the same invite operation.
+   * A new identifier is generated only for a genuinely
+   * new invitation.
+   */
+  const [
+    inviteCreationRequestId,
+    setInviteCreationRequestId,
+  ] = useState(() => createInviteRequestId());
 
   useEffect(() => {
     const telegramApp = window.Telegram?.WebApp;
@@ -286,6 +321,188 @@ function App() {
     }
   };
 
+  const handleCreateInvite = async () => {
+    if (isCreatingInvite) {
+      return;
+    }
+
+    if (!createdSession) {
+      setInviteCreationError(
+        "Create the session draft before generating an invitation.",
+      );
+      return;
+    }
+
+    if (
+      authenticationStatus !== "verified" ||
+      !verifiedUser
+    ) {
+      setInviteCreationError(
+        "Your Telegram identity is not verified. Reopen the Mini App through the bot.",
+      );
+      return;
+    }
+
+    const initData =
+      window.Telegram?.WebApp?.initData ?? "";
+
+    if (!initData) {
+      setInviteCreationError(
+        "Telegram authentication data is unavailable. Close and reopen the Mini App through the bot.",
+      );
+      return;
+    }
+
+    const expiresInHours =
+      Number(inviteExpiryHours);
+
+    const maxUses =
+      Number(inviteMaxUses);
+
+    if (
+      !Number.isInteger(expiresInHours) ||
+      expiresInHours < 1 ||
+      expiresInHours > 720
+    ) {
+      setInviteCreationError(
+        "Invitation expiry must be between 1 hour and 30 days.",
+      );
+      return;
+    }
+
+    if (
+      !Number.isInteger(maxUses) ||
+      maxUses < 1 ||
+      maxUses > 100
+    ) {
+      setInviteCreationError(
+        "Participant limit must be between 1 and 100.",
+      );
+      return;
+    }
+
+    setIsCreatingInvite(true);
+    setInviteCreationError("");
+    setInviteCopyStatus("idle");
+
+    try {
+      const invite = await createInviteLink(
+        {
+          initData,
+          sessionId: createdSession.id,
+          expiresInHours,
+          maxUses,
+        },
+        inviteCreationRequestId,
+      );
+
+      setCreatedInvite(invite);
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "The invitation could not be created.";
+
+      /*
+       * Keep the same request identifier so retrying
+       * remains idempotent.
+       */
+      setInviteCreationError(message);
+    } finally {
+      setIsCreatingInvite(false);
+    }
+  };
+
+  const copyInviteLink = async () => {
+    if (!createdInvite) {
+      return;
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(
+          createdInvite.telegramLink,
+        );
+      } else {
+        const textArea =
+          document.createElement("textarea");
+
+        textArea.value =
+          createdInvite.telegramLink;
+
+        textArea.setAttribute(
+          "readonly",
+          "",
+        );
+
+        textArea.style.position = "fixed";
+        textArea.style.opacity = "0";
+
+        document.body.appendChild(textArea);
+        textArea.select();
+
+        const copied =
+          document.execCommand("copy");
+
+        textArea.remove();
+
+        if (!copied) {
+          throw new Error(
+            "Clipboard operation failed.",
+          );
+        }
+      }
+
+      setInviteCopyStatus("copied");
+    } catch {
+      setInviteCopyStatus("error");
+    }
+  };
+
+  const shareInviteLink = async () => {
+    if (!createdInvite) {
+      return;
+    }
+
+    const shareText =
+      `Join "${createdInvite.sessionTitle}" ` +
+      `using this private Project Session invitation.`;
+
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: createdInvite.sessionTitle,
+          text: shareText,
+          url: createdInvite.telegramLink,
+        });
+
+        return;
+      } catch (error: unknown) {
+        if (
+          error instanceof Error &&
+          error.name === "AbortError"
+        ) {
+          return;
+        }
+      }
+    }
+
+    const telegramShareUrl =
+      "https://t.me/share/url" +
+      `?url=${encodeURIComponent(
+        createdInvite.telegramLink,
+      )}` +
+      `&text=${encodeURIComponent(
+        shareText,
+      )}`;
+
+    window.open(
+      telegramShareUrl,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
+
   const restartPrototype = () => {
     setStep("purpose");
     setSelectedType(null);
@@ -303,6 +520,15 @@ function App() {
     setIsCreatingSession(false);
     setSessionCreationRequestId(
       createIdempotencyKey(),
+    );
+    setInviteExpiryHours("168");
+    setInviteMaxUses("10");
+    setCreatedInvite(null);
+    setIsCreatingInvite(false);
+    setInviteCreationError("");
+    setInviteCopyStatus("idle");
+    setInviteCreationRequestId(
+      createInviteRequestId(),
     );
   };
 
@@ -945,13 +1171,227 @@ function App() {
 
           <div className="prototype-warning">
             This draft is stored in Supabase and linked to
-            your verified Telegram identity. It can now be
-            used for the invitation and participant flow.
+            your verified Telegram identity.
           </div>
+
+          <section className="invite-builder">
+            <div className="invite-builder-heading">
+              <div>
+                <small>SECURE INVITATION</small>
+                <h3>
+                  {createdInvite
+                    ? "Invitation ready"
+                    : "Invite participants"}
+                </h3>
+              </div>
+
+              <span className="invite-security-badge">
+                Expiring link
+              </span>
+            </div>
+
+            {!createdInvite && (
+              <>
+                <p className="invite-builder-description">
+                  Generate a private Telegram invitation.
+                  The link will stop working after its
+                  expiry or participant limit is reached.
+                </p>
+
+                <div className="invite-settings-grid">
+                  <label>
+                    <span>Link expiry</span>
+
+                    <select
+                      className="form-input"
+                      value={inviteExpiryHours}
+                      onChange={(event) =>
+                        setInviteExpiryHours(
+                          event.target.value,
+                        )
+                      }
+                      disabled={isCreatingInvite}
+                    >
+                      <option value="24">
+                        24 hours
+                      </option>
+                      <option value="72">
+                        3 days
+                      </option>
+                      <option value="168">
+                        7 days
+                      </option>
+                      <option value="336">
+                        14 days
+                      </option>
+                      <option value="720">
+                        30 days
+                      </option>
+                    </select>
+                  </label>
+
+                  <label>
+                    <span>Participant limit</span>
+
+                    <select
+                      className="form-input"
+                      value={inviteMaxUses}
+                      onChange={(event) =>
+                        setInviteMaxUses(
+                          event.target.value,
+                        )
+                      }
+                      disabled={isCreatingInvite}
+                    >
+                      <option value="1">
+                        1 participant
+                      </option>
+                      <option value="5">
+                        5 participants
+                      </option>
+                      <option value="10">
+                        10 participants
+                      </option>
+                      <option value="25">
+                        25 participants
+                      </option>
+                      <option value="50">
+                        50 participants
+                      </option>
+                      <option value="100">
+                        100 participants
+                      </option>
+                    </select>
+                  </label>
+                </div>
+
+                {inviteCreationError && (
+                  <div
+                    className="session-creation-error"
+                    role="alert"
+                    aria-live="assertive"
+                  >
+                    <strong>
+                      Invitation not created
+                    </strong>
+                    <span>
+                      {inviteCreationError}
+                    </span>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="continue-button"
+                  onClick={() => {
+                    void handleCreateInvite();
+                  }}
+                  disabled={isCreatingInvite}
+                  aria-busy={isCreatingInvite}
+                >
+                  {isCreatingInvite
+                    ? "Generating Secure Link?"
+                    : "Generate Invite Link"}
+                </button>
+              </>
+            )}
+
+            {createdInvite && (
+              <div
+                className="created-invite"
+                aria-live="polite"
+              >
+                <label className="invite-link-field">
+                  <span>Telegram invitation link</span>
+
+                  <input
+                    type="text"
+                    value={createdInvite.telegramLink}
+                    readOnly
+                    spellCheck={false}
+                    aria-label="Telegram invitation link"
+                  />
+                </label>
+
+                <div className="invite-metadata">
+                  <p>
+                    <span>Expires</span>
+                    <strong>
+                      {new Date(
+                        createdInvite.expiresAt,
+                      ).toLocaleString()}
+                    </strong>
+                  </p>
+
+                  <p>
+                    <span>Participant limit</span>
+                    <strong>
+                      {createdInvite.maxUses}
+                    </strong>
+                  </p>
+
+                  <p>
+                    <span>Current uses</span>
+                    <strong>
+                      {createdInvite.useCount}
+                    </strong>
+                  </p>
+
+                  <p>
+                    <span>Link identifier</span>
+                    <strong>
+                      {createdInvite.tokenHint}
+                    </strong>
+                  </p>
+                </div>
+
+                <div className="invite-action-grid">
+                  <button
+                    type="button"
+                    className="invite-secondary-button"
+                    onClick={() => {
+                      void copyInviteLink();
+                    }}
+                  >
+                    {inviteCopyStatus === "copied"
+                      ? "? Link Copied"
+                      : "Copy Link"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="continue-button"
+                    onClick={() => {
+                      void shareInviteLink();
+                    }}
+                  >
+                    Share Invitation
+                  </button>
+                </div>
+
+                {inviteCopyStatus === "error" && (
+                  <p
+                    className="invite-copy-error"
+                    role="alert"
+                  >
+                    Automatic copying failed. Press and
+                    hold the link above to copy it.
+                  </p>
+                )}
+
+                <p className="invite-sensitive-note">
+                  Anyone holding this link can attempt to
+                  join until it expires or reaches its use
+                  limit. Share it only with intended
+                  participants.
+                </p>
+              </div>
+            )}
+          </section>
 
           <button
             type="button"
-            className="continue-button"
+            className="continue-button create-another-button"
             onClick={restartPrototype}
           >
             Create Another Session
