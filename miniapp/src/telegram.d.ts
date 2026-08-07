@@ -5,6 +5,15 @@ declare global {
     ready: () => void;
     expand: () => void;
     close: () => void;
+
+    /*
+     * Opens Telegram's native destination-chat picker
+     * for a PreparedInlineMessage created by the bot.
+     */
+    shareMessage?: (
+      messageId: string,
+      callback?: (sent: boolean) => void,
+    ) => void;
     colorScheme?: "light" | "dark";
     initData?: string;
     initDataUnsafe?: {

@@ -102,6 +102,11 @@ function App() {
   const [inviteCopyStatus, setInviteCopyStatus] =
     useState<"idle" | "copied" | "error">("idle");
 
+  const [inviteShareStatus, setInviteShareStatus] =
+    useState<
+      "idle" | "sharing" | "sent" | "error"
+    >("idle");
+
   /*
    * Reused for retries of the same invite operation.
    * A new identifier is generated only for a genuinely
@@ -400,6 +405,7 @@ function App() {
       );
 
       setCreatedInvite(invite);
+      setInviteShareStatus("idle");
     } catch (error: unknown) {
       const message =
         error instanceof Error
@@ -462,47 +468,45 @@ function App() {
     }
   };
 
-  const shareInviteLink = async () => {
+  const shareInviteNatively = () => {
     if (!createdInvite) {
       return;
     }
 
-    const shareText =
-      `Join "${createdInvite.sessionTitle}" ` +
-      `using this private Project Session invitation.`;
+    const telegramApp =
+      window.Telegram?.WebApp;
 
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({
-          title: createdInvite.sessionTitle,
-          text: shareText,
-          url: createdInvite.telegramLink,
-        });
-
-        return;
-      } catch (error: unknown) {
-        if (
-          error instanceof Error &&
-          error.name === "AbortError"
-        ) {
-          return;
-        }
-      }
+    if (
+      !telegramApp?.shareMessage ||
+      !createdInvite.preparedMessageId
+    ) {
+      /*
+       * Older Telegram clients may not support prepared
+       * message sharing. We expose a copy-link fallback
+       * only in that case.
+       */
+      setInviteShareStatus("error");
+      return;
     }
 
-    const telegramShareUrl =
-      "https://t.me/share/url" +
-      `?url=${encodeURIComponent(
-        createdInvite.telegramLink,
-      )}` +
-      `&text=${encodeURIComponent(
-        shareText,
-      )}`;
+    setInviteShareStatus("sharing");
+    setInviteCopyStatus("idle");
 
-    window.open(
-      telegramShareUrl,
-      "_blank",
-      "noopener,noreferrer",
+    telegramApp.shareMessage(
+      createdInvite.preparedMessageId,
+      (sent) => {
+        if (sent) {
+          setInviteShareStatus("sent");
+          return;
+        }
+
+        /*
+         * False also covers the user closing Telegram's
+         * native picker without sending. That is not an
+         * application error.
+         */
+        setInviteShareStatus("idle");
+      },
     );
   };
 
@@ -530,6 +534,7 @@ function App() {
     setIsCreatingInvite(false);
     setInviteCreationError("");
     setInviteCopyStatus("idle");
+    setInviteShareStatus("idle");
     setInviteCreationRequestId(
       createInviteRequestId(),
     );
@@ -1338,20 +1343,24 @@ function App() {
 
             {createdInvite && (
               <div
-                className="created-invite"
+                className="created-invite native-invite-ready"
                 aria-live="polite"
               >
-                <label className="invite-link-field">
-                  <span>Telegram invitation link</span>
+                <div className="native-invite-icon">
+                  ?
+                </div>
 
-                  <input
-                    type="text"
-                    value={createdInvite.telegramLink}
-                    readOnly
-                    spellCheck={false}
-                    aria-label="Telegram invitation link"
-                  />
-                </label>
+                <div className="native-invite-copy">
+                  <strong>
+                    Ready to invite people
+                  </strong>
+
+                  <p>
+                    Telegram will open your chats.
+                    Choose the person or group where
+                    you want to send this invitation.
+                  </p>
+                </div>
 
                 <div className="invite-metadata">
                   <p>
@@ -1371,59 +1380,90 @@ function App() {
                   </p>
 
                   <p>
-                    <span>Current uses</span>
+                    <span>Accepted</span>
                     <strong>
                       {createdInvite.useCount}
                     </strong>
                   </p>
 
                   <p>
-                    <span>Link identifier</span>
+                    <span>Session</span>
                     <strong>
-                      {createdInvite.tokenHint}
+                      {createdInvite.sessionReference}
                     </strong>
                   </p>
                 </div>
 
-                <div className="invite-action-grid">
-                  <button
-                    type="button"
-                    className="invite-secondary-button"
-                    onClick={() => {
-                      void copyInviteLink();
-                    }}
+                {inviteShareStatus === "sent" && (
+                  <div
+                    className="native-share-success"
+                    role="status"
                   >
-                    {inviteCopyStatus === "copied"
-                      ? "? Link Copied"
-                      : "Copy Link"}
-                  </button>
+                    ? Invitation sent through Telegram.
+                    You can invite another person too.
+                  </div>
+                )}
 
-                  <button
-                    type="button"
-                    className="continue-button"
-                    onClick={() => {
-                      void shareInviteLink();
-                    }}
-                  >
-                    Share Invitation
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="continue-button native-share-button"
+                  disabled={
+                    inviteShareStatus === "sharing"
+                  }
+                  aria-busy={
+                    inviteShareStatus === "sharing"
+                  }
+                  onClick={shareInviteNatively}
+                >
+                  {inviteShareStatus === "sharing"
+                    ? "Opening Telegram?"
+                    : inviteShareStatus === "sent"
+                      ? "Invite More People"
+                      : "?? Invite People"}
+                </button>
 
-                {inviteCopyStatus === "error" && (
-                  <p
-                    className="invite-copy-error"
-                    role="alert"
-                  >
-                    Automatic copying failed. Press and
-                    hold the link above to copy it.
-                  </p>
+                {inviteShareStatus === "error" && (
+                  <div className="native-share-fallback">
+                    <p>
+                      Native invitation sharing is not
+                      available in this Telegram client.
+                      You can use the secure link instead.
+                    </p>
+
+                    <label className="invite-link-field">
+                      <span>
+                        Secure invitation link
+                      </span>
+
+                      <input
+                        type="text"
+                        value={
+                          createdInvite.telegramLink
+                        }
+                        readOnly
+                        spellCheck={false}
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      className="invite-secondary-button"
+                      onClick={() => {
+                        void copyInviteLink();
+                      }}
+                    >
+                      {inviteCopyStatus === "copied"
+                        ? "? Link Copied"
+                        : "Copy Link"}
+                    </button>
+                  </div>
                 )}
 
                 <p className="invite-sensitive-note">
-                  Anyone holding this link can attempt to
-                  join until it expires or reaches its use
-                  limit. Share it only with intended
-                  participants.
+                  Telegram handles the destination
+                  selection. Project Session does not
+                  read your private Telegram contact
+                  list or chat history.
                 </p>
               </div>
             )}

@@ -18,6 +18,8 @@ export type CreatedInvite = {
   startParameter: string;
   telegramLink: string;
   botFallbackLink: string;
+  preparedMessageId: string;
+  preparedMessageExpiresAt: string | null;
 };
 
 type CreateInviteResponse = {

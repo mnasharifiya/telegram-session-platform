@@ -930,3 +930,74 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+.native-invite-ready {
+  align-items: stretch;
+  text-align: center;
+}
+
+.native-invite-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  margin: 2px auto 0;
+  place-items: center;
+  border-radius: 50%;
+  background: #e8f8ed;
+  color: #287443;
+  font-size: 20px;
+  font-weight: 850;
+}
+
+.native-invite-copy strong {
+  display: block;
+  color: #30283f;
+  font-size: 16px;
+}
+
+.native-invite-copy p {
+  max-width: 360px;
+  margin: 7px auto 0;
+  color: #716a7d;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.native-share-button {
+  width: 100%;
+  min-height: 48px;
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+.native-share-success {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: #eaf8ee;
+  color: #2c7143;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.native-share-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid #eadfc8;
+  border-radius: 14px;
+  background: #fffaf0;
+  text-align: left;
+}
+
+.native-share-fallback > p {
+  margin: 0;
+  color: #725f38;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.native-share-fallback .invite-secondary-button {
+  width: 100%;
+}

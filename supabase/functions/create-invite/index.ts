@@ -751,6 +751,139 @@ Deno.serve(async (request: Request) => {
         )
       }`;
 
+    /*
+     * Prepare the invitation as a Telegram-native message.
+     *
+     * The secure bearer token remains inside the Open
+     * Session button URL. The user never needs to copy or
+     * paste the token manually.
+     */
+    const invitationText = [
+      `${telegramUser.first_name} invited you to a Project Session`,
+      "",
+      createdInvite.session_title,
+      "",
+      `Session: ${createdInvite.reference_code}`,
+      `Type: ${String(
+        createdInvite.session_type,
+      ).replace("_", " ")}`,
+      "",
+      "Open the session to review the host-approved context and respond.",
+    ].join("\n");
+
+    const preparedResponse = await fetch(
+      `https://api.telegram.org/bot${botToken}/savePreparedInlineMessage`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          user_id: telegramUser.id,
+
+          result: {
+            type: "article",
+
+            /*
+             * Inline-result IDs may be arbitrary unique
+             * strings for this prepared result.
+             */
+            id: createdInvite.invite_link_id,
+
+            title: `Invite to ${createdInvite.session_title}`,
+
+            description:
+              "Send this Project Session invitation",
+
+            input_message_content: {
+              message_text: invitationText,
+              link_preview_options: {
+                is_disabled: true,
+              },
+            },
+
+            reply_markup: {
+              inline_keyboard: [
+                [
+                  {
+                    text: "Open Session",
+                    url: telegramLink,
+                  },
+                ],
+              ],
+            },
+          },
+
+          /*
+           * Telegram itself will present the destination
+           * picker. We permit normal user chats and groups,
+           * but not bots or broadcast channels.
+           */
+          allow_user_chats: true,
+          allow_bot_chats: false,
+          allow_group_chats: true,
+          allow_channel_chats: false,
+        }),
+      },
+    );
+
+    let preparedPayload: {
+      ok?: boolean;
+      result?: {
+        id?: string;
+        expiration_date?: number;
+      };
+      description?: string;
+    };
+
+    try {
+      preparedPayload =
+        await preparedResponse.json();
+    } catch {
+      throw new HttpError(
+        502,
+        "Telegram could not prepare the invitation message.",
+      );
+    }
+
+    if (
+      !preparedResponse.ok ||
+      !preparedPayload.ok ||
+      !preparedPayload.result?.id
+    ) {
+      console.error(
+        "Prepared Telegram invitation failed",
+        {
+          status: preparedResponse.status,
+          description:
+            preparedPayload.description ??
+            "Unknown Telegram Bot API error",
+        },
+      );
+
+      /*
+       * The database invite has already been created
+       * idempotently. Retrying create-invite with the same
+       * request ID will not create another invite record.
+       */
+      throw new HttpError(
+        502,
+        "Telegram could not prepare the native invitation. Please retry.",
+      );
+    }
+
+    const preparedMessageId =
+      preparedPayload.result.id;
+
+    const preparedMessageExpiresAt =
+      typeof preparedPayload.result
+        .expiration_date === "number"
+        ? new Date(
+            preparedPayload.result.expiration_date *
+              1000,
+          ).toISOString()
+        : null;
+
     return jsonResponse(
       {
         ok: true,
@@ -780,6 +913,8 @@ Deno.serve(async (request: Request) => {
           startParameter,
           telegramLink,
           botFallbackLink,
+          preparedMessageId,
+          preparedMessageExpiresAt,
         },
       },
       201,
