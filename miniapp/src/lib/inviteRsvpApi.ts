@@ -54,7 +54,8 @@ type SubmitInviteResponse = {
 };
 
 const inviteRsvpUrl =
-  import.meta.env.VITE_INVITE_RSVP_URL?.trim();
+  import.meta.env.VITE_INVITE_RSVP_URL?.trim() ||
+  "https://ntbfswptoxcktqhwatru.supabase.co/functions/v1/invite-rsvp";
 
 const requestTimeoutMilliseconds = 20_000;
 

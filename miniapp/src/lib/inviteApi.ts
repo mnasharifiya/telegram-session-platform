@@ -34,7 +34,8 @@ export type CreateInviteInput = {
 };
 
 const createInviteUrl =
-  import.meta.env.VITE_CREATE_INVITE_URL?.trim();
+  import.meta.env.VITE_CREATE_INVITE_URL?.trim() ||
+  "https://ntbfswptoxcktqhwatru.supabase.co/functions/v1/create-invite";
 
 const requestTimeoutMilliseconds = 20_000;
 
