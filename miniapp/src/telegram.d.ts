@@ -8,6 +8,7 @@ declare global {
     colorScheme?: "light" | "dark";
     initData?: string;
     initDataUnsafe?: {
+      start_param?: string;
       user?: {
         id: number;
         first_name: string;

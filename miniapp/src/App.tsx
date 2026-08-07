@@ -12,6 +12,9 @@ import {
   type CreatedSession,
 } from "./lib/sessionApi";
 
+
+import InviteRsvpView from "./components/InviteRsvpView";
+
 import {
   createInviteLink,
   createInviteRequestId,
@@ -531,6 +534,43 @@ function App() {
       createInviteRequestId(),
     );
   };
+
+  const telegramStartParameter =
+    window.Telegram?.WebApp?.initDataUnsafe
+      ?.start_param ??
+    new URLSearchParams(
+      window.location.search,
+    ).get("tgWebAppStartParam") ??
+    "";
+
+  /*
+   * This value is used only to select the invitation UI.
+   * The Edge Function independently validates the signed
+   * start_param inside raw Telegram initData.
+   */
+  const isInvitationLaunch =
+    /^i1_[A-Za-z0-9_-]{43}$/.test(
+      telegramStartParameter,
+    );
+
+  if (isInvitationLaunch) {
+    return (
+      <InviteRsvpView
+        initData={
+          window.Telegram?.WebApp?.initData ?? ""
+        }
+        authenticationStatus={
+          authenticationStatus
+        }
+        authenticationError={
+          authenticationError
+        }
+        viewerFirstName={
+          verifiedUser?.firstName ?? null
+        }
+      />
+    );
+  }
 
   return (
     <main className="app-shell">
